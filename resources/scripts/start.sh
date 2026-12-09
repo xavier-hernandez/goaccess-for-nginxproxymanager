@@ -19,6 +19,11 @@ goaccess_invalid_file=/goaccess-logs/goaccess.invalid
 
 echo -e "\n${goan_version}\n"
 
+# SITES or NPM's proxy_host folder: one report per site, set up by its own script (LOG_TYPE is ignored)
+if [[ -n "${SITES}" || -d /opt/proxy_host ]]; then
+    exec bash $(dirname "$0")/sites.sh
+fi
+
 ### NGINX
 echo -e "\nNGINX SETUP..."
 nginx_basic_auth
