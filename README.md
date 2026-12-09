@@ -130,6 +130,8 @@ volumes:
 | `-e BASIC_AUTH_PASSWORD=pass`         |   (Optional) Requires BASIC_AUTH to bet set to True.  Password for basic authentication.     |
 | `-e EXCLUDE_IPS=`         |   (Optional) IP Addresses or range of IPs delimited by comma refer to https://goaccess.io/man. For example: 192.168.0.1-192.168.0.100 or 127.0.0.1,192.168.0.1-192.168.0.100   |
 | `-e INCLUDE_PROXY_HOSTS=`         |   (Optional) Only consume the list of provided proxy hosts. This is a comma separated list containing the proxy host number for example "11,21". This would consume proxy-host-11_access.log* and proxy-host-21_access.log* . The host number can be found right clicking on the 3 dots on the proxy host line in the GUI.  |
+| `-e SITES=`         |   (Optional) One report per site in a single container: mount NPM's proxy_host folder at /opt/proxy_host and each proxy host is served at http://localhost:7880/?host=blog.example.com. SITES groups or renames them, for example "shop=21,22". LOG_TYPE is ignored in this mode. More information below.  |
+| `-e EXCLUDE_HOSTS=`         |   (Optional) Only with SITES or /opt/proxy_host: site names or proxy host ids that get no report. |
 | `-e LOG_TYPE=`         |   (Optional) By default the configuration will be set to read NPM logs. Options are: CUSTOM, NPM, NPM+R, TRAEFIK, NCSA_COMBINED, CADDY_V1. More information below.|
 | `-e LOG_TYPE_FILE_PATTERN=`         |   (Optional) Only to be used with LOG_TYPE=NCSA_COMBINED or CADDY_V1. This parameter will pass along the file type you are trying match. For example you can pass -e LOG_TYPE_FILE_PATTERN="*.log" or -e LOG_TYPE_FILE_PATTERN="access.log". The default is *.log. Please keep it simple as I have not tested this completely. Use at your own RISK! |
 | `-e LANG=zh_CN.UTF-8 -e LANGUAGE=zh_CN.UTF-8`         |   (Optional) Language localization added. GoAccess only has a few translations available. Please visit https://github.com/allinurl/goaccess/tree/master/po to see the translations available. <br/><br/>**Current Translations**<br/>de - German<br/>es - Spanish<br/>fr - French<br/>it - Italian<br/>ja - Japanese<br/>ko - Korean<br/>pt_BR - Portuguese (Brazil)<br/>ru - Russian<br/>sv - Swedish<br/>uk - English (United Kingdom)<br/>zh_CN - Chinese - Simplified|
@@ -206,6 +208,36 @@ volumes:
   - NGINX_ACCESS
     - the following file(s) are read and parsed.
       - access.log
+
+` -e SITES=` / `/opt/proxy_host`
+- One container, one report per site (NPM logs). Without SITES or /opt/proxy_host nothing changes; with either, `/goan/sites.sh` runs instead of the LOG_TYPE setup and LOG_TYPE is ignored.
+- Mount NPM's `/data/nginx/proxy_host` read-only at `/opt/proxy_host`: every proxy host becomes a site named after its first domain, served at `http://localhost:7880/?host=blog.example.com`. Restart the container after adding proxy hosts.
+- Built in, read from live logs only (no `*.gz`):
+  - `all` at `/`, every proxy host
+  - `redirection` redirection and dead hosts
+  - `default` requests by IP or for an unknown host (fallback logs)
+  - `redirection` and `default` show up once NPM writes their logs.
+- `SITES` groups or renames proxy hosts: `name=ids`, separated by spaces or new lines, for example `shop=21,22`. A proxy host used in SITES gets no site of its own. Names use `A-Z a-z 0-9 . _ ~ : @ / * -`, so a wildcard domain like `*.example.com` works.
+- `EXCLUDE_HOSTS` lists site names or proxy host ids that get no site, separated by spaces or new lines.
+- `SKIP_ARCHIVED_LOGS=True` also skips the `*.gz` archives of the proxy host sites.
+- `EXCLUDE_IPS` also accepts one IP or range per line.
+- The list of sites is at `/sites/`, and every report's title becomes a menu to switch site.
+- BASIC_AUTH, HTML_REFRESH, KEEP_LAST, PROCESSING_THREADS, PERSIST, RESTORE, DB_PATH (one sub-directory per site) and DEBUG work as usual.
+- Each site is one GoAccess process, so memory grows with the number of sites.
+
+```yml
+    volumes:
+      - /path/to/npm/data/logs:/opt/log:ro
+      - /path/to/npm/data/nginx/proxy_host:/opt/proxy_host:ro
+    environment:
+      SITES: shop=21,22
+      EXCLUDE_HOSTS: |
+        redirection
+        test.example.com
+      EXCLUDE_IPS: |
+        127.0.0.1
+        192.168.0.1-192.168.0.100
+```
 
 
 # **LOG FORMATS**

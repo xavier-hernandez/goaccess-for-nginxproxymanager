@@ -65,6 +65,7 @@ WORKDIR /goan
 ADD /resources/scripts/funcs funcs
 ADD /resources/scripts/logs logs
 COPY /resources/scripts/start.sh start.sh
+COPY /resources/scripts/sites.sh sites.sh
 RUN chmod +x start.sh
 
 # store archives
